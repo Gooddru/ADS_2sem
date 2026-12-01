@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <cstdlib>
+#include <string>
 
 void ClanManager::create(int user_id)
 {
@@ -54,6 +55,11 @@ void ClanManager::unite(int user1, int user2)
     {
         rank[root1]++;
     }
+
+    if (parent.count(currentClan))
+    {
+        currentClan = find(currentClan);
+    }
 }
 
 bool ClanManager::are_in_same(int user1, int user2)
@@ -67,14 +73,14 @@ void ClanManager::disband(int user)
     if (!clans.count(root))
         return;
 
-    auto members = clans[root];
+    const auto members = clans[root];
+    clans.erase(root);
     for (int member : members)
     {
         parent[member] = member;
         clans[member] = {member};
         rank[member] = 1;
     }
-    clans.erase(root);
 }
 
 void ClanManager::attack(int attacker_user, int defender_user)
@@ -93,9 +99,7 @@ void ClanManager::attack(int attacker_user, int defender_user)
 
     if (roll < win_chance)
     {
-        parent[root_def] = root_att;
-        clans[root_att].insert(clans[root_att].end(), clans[root_def].begin(), clans[root_def].end());
-        clans.erase(root_def);
+        unite(root_att, root_def);
         std::cout << "Клан " << root_def << " присоединился к вашему клану!\n";
     }
     else

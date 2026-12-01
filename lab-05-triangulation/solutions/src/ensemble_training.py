@@ -6,7 +6,6 @@ import random
 from math import radians, sin, cos, sqrt, atan2, degrees
 from itertools import combinations
 from typing import Union, List, Dict, Optional
-from tabulate import tabulate
 
 # from IPython.display import display
 
@@ -125,7 +124,7 @@ def triangulate(
 
     all_x = [res[0] for res in results_xy]
     all_y = [res[1] for res in results_xy]
-    return [np.median(all_x), np.median(all_y)]  # возвращаем усредненные координаты
+    return [np.median(all_x), np.median(all_y)]  # Возвращаем медианные координаты.
 
 
 def calculate_metrics(error_meters_list):
@@ -320,14 +319,21 @@ def main():
 
     predictions_df = pd.DataFrame(predictions_log)
     print("\nРезультаты предсказаний:")
-    print(tabulate(
-        predictions_df[['uuid', 'true_lat', 'true_lon', 'pred_lat', 'pred_lon', 'error_m', 'nearby_count']],
-        headers=['Айди', 'Реальная широта', 'Реальная долгота', 'Предсказанная широта', 'Предсказанная долгота',
-                 'Ошибка (м)', 'Станций рядом'],
-        tablefmt='fancy_grid',
-        floatfmt=".1f",
-        showindex=False,
-        missingval="N/A"
+    display_columns = predictions_df[
+        ['uuid', 'true_lat', 'true_lon', 'pred_lat', 'pred_lon', 'error_m', 'nearby_count']
+    ].rename(columns={
+        'uuid': 'Идентификатор',
+        'true_lat': 'Истинная широта',
+        'true_lon': 'Истинная долгота',
+        'pred_lat': 'Предсказанная широта',
+        'pred_lon': 'Предсказанная долгота',
+        'error_m': 'Ошибка, м',
+        'nearby_count': 'Число станций поблизости'
+    })
+    print(display_columns.to_string(
+        index=False,
+        float_format=lambda value: f'{value:.1f}',
+        na_rep='нет данных'
     ))
 
     metrics = calculate_metrics(all_errors)
@@ -335,8 +341,8 @@ def main():
         print(f"Средняя ошибка (для успешных): {metrics['mean_error_m']} метров")
         print(f"Медианная ошибка (для успешных): {metrics['median_error_m']} метров")
     if not np.isnan(metrics['mean_norm_metric']):
-        print(f"Средняя нормированная метрика: {metrics['mean_norm_metric']} метров")
-        print(f"Медианная нормированная метрика: {metrics['median_norm_metric']} метров")
+        print(f"Средняя нормированная метрика: {metrics['mean_norm_metric']}")
+        print(f"Медианная нормированная метрика: {metrics['median_norm_metric']}")
 
     plot_all_users(
         predictions_df,

@@ -2,8 +2,8 @@
 #include <iostream>
 #include <ctime>
 #include <sstream>
-#include <locale>
-#include <windows.h>
+#include <string>
+#include <cstdlib>
 
 std::vector<std::string> split_string(const std::string& s)
 {
@@ -19,8 +19,6 @@ std::vector<std::string> split_string(const std::string& s)
 
 int main()
 {
-    SetConsoleOutputCP(CP_UTF8);
-
     std::srand(std::time(0));
     ClanManager clan_manager;
 
@@ -161,7 +159,7 @@ int main()
                 try
                 {
                     clan_manager.find(new_clan);
-                    clan_manager.currentClan = new_clan;
+                    clan_manager.currentClan = clan_manager.find(new_clan);
                     std::cout << "Теперь вы управляете кланом " << clan_manager.currentClan << "\n";
                     clan_manager.current();
                 }

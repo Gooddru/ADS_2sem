@@ -4,119 +4,119 @@
 #include <fstream>
 #include <sstream>
 #include <map>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
 
-const int MIN_INF = 1e-9;
-
-// стрруктура ребра)
+constexpr double EPSILON = 1e-9;
 
 struct Edge
 {
-    std::string from, to; // Начальная и конечная вершина
-    double capacity; // П(р)опускная способность ребра (вес, который может вместиь)
-    double flow = 0; // Текущий поток
+    std::string from, to;
+    double capacity;
+    double flow = 0;
 };
 
-std::vector<Edge> edges; // Список всех ребер (включая обратные)
-std::map<std::string, std::vector<int>> adj; // Список смежности: вершина -> индексы ребер
-std::map<std::string, int> level; // Уровни вершин, поскольку алгоритм Диница
-std::map<std::string, int> ptr; // Указатели на "текущий" ребро, как отслеживатель
+std::vector<Edge> edges;
+std::map<std::string, std::vector<std::size_t>> adj;
+std::map<std::string, int> level;
+std::map<std::string, std::size_t> ptr;
 
-/// Добавление ребра в граф
+void reset_graph()
+{
+    edges.clear();
+    adj.clear();
+    level.clear();
+    ptr.clear();
+}
 
 void add_edge(const std::string& u, const std::string& v, double cap)
 {
-    edges.push_back({u, v, cap}); // прямое ребро
-    edges.push_back({v, u, 0}); // обратное ребро
-    int id = edges.size();
-    adj[u].push_back(id - 2); // индекс прямого ребра
-    adj[v].push_back(id - 1); // индекс обратного ребра
+    if (!std::isfinite(cap) || cap <= 0)
+    {
+        throw std::invalid_argument("Пропускная способность ребра должна быть положительной и конечной.");
+    }
+
+    const std::size_t id = edges.size();
+    edges.push_back({u, v, cap});
+    edges.push_back({v, u, 0});
+    adj[u].push_back(id);
+    adj[v].push_back(id + 1);
 }
-
-/// Построение уровневого графа
-/// Асимптотика: Время: O(V + E), где V - вершины, E - ребра
-/// Память: O(V), где V - вершины
-
 
 bool bfs(const std::string& s, const std::string& t)
 {
     level.clear();
     std::queue<std::string> q;
-    q.push(s); // Ну исток и исток че бубнить то
-    level[s] = 0; // изначально нолик, логично же
+    q.push(s);
+    level[s] = 0;
 
-    while (!q.empty()) // Обходим все вершинки
+    while (!q.empty())
     {
         std::string v = q.front();
         q.pop();
-        for (int id : adj[v]) // Проходим все ребра из этой вершинки
+        for (std::size_t id : adj[v])
         {
             const Edge& e = edges[id];
-            // Если вершина имеет еще п(р)опускную способность и мы её не посеетили
-            if (e.capacity - e.flow > MIN_INF && !level.count(e.to))
+            if (e.capacity - e.flow > EPSILON && !level.count(e.to))
             {
-                level[e.to] = level[v] + 1; // повышаем уровень (в вовку поиграть хочу)
-                q.push(e.to); // кидаем
+                level[e.to] = level[v] + 1;
+                q.push(e.to);
             }
         }
     }
-    return level.count(t); // Опа путь есть
+    return level.count(t) != 0;
 }
-
-/// DFS для нахождения блокирующего потока
-/// Асимптотика: Время:  O(V + E), где V - вершины, E - ребра
-///  Память: O(V), где V - вершины
-
 
 double dfs(const std::string& v, const std::string& t, double pushed)
 {
-    if (pushed == 0) return 0; // Нет пути - нет поиска потоков
-    if (v == t) return pushed; // ААААААААААААААА ОН ЕСТЬ
-    // Путь из истока в сток(((((((
+    if (pushed <= EPSILON) return 0;
+    if (v == t) return pushed;
 
-    for (int& cid = ptr[v]; cid < adj[v].size(); cid++) // Проходим по всем ребрам из вершины
+    for (std::size_t& cid = ptr[v]; cid < adj[v].size(); ++cid)
     {
-        int id = adj[v][cid];
+        const std::size_t id = adj[v][cid];
         Edge& e = edges[id];
-        // Переходим по ребру только если:
-        // 1. Следующая вершина на уровне +1
-        // 2. Остался ненулевой остаточный поток
-        if (level[v] + 1 != level[e.to] || e.capacity - e.flow < 1e-9) continue;
-        // Поток поток поточек
+        if (level[v] + 1 != level[e.to] || e.capacity - e.flow <= EPSILON) continue;
         double tr = dfs(e.to, t, std::min(pushed, e.capacity - e.flow));
-        if (tr > MIN_INF)
+        if (tr > EPSILON)
         {
-            edges[id].flow += tr; // Увеличиваем поток этого ребра
-            edges[id ^ 1].flow -= tr; // Уменьшаем поток обратного ребра
-            return tr; // ГООООООООЛ, наш текущий поток ребра
+            edges[id].flow += tr;
+            edges[id ^ 1].flow -= tr;
+            return tr;
         }
     }
     return 0;
 }
 
-/// Алгоритм Диница для поиска максимального потока
-/// Асимптотика:
-///   - O(E * V²) в общем случае для графов с вещественными числами
-///   - O(E * √V) для целочисленных графов
-
-double dinic(const std::string& s, const std::string& t) // Исток сток как параметры
+double dinic(const std::string& s, const std::string& t)
 {
-    double flow = 0; // Максмальный поточек)
-    while (bfs(s, t)) // Пока мы можем построить уровневый граф => есть путь с потоком
+    if (s == t)
+    {
+        return 0;
+    }
+
+    double flow = 0;
+    while (bfs(s, t))
     {
         ptr.clear();
-        for (auto& [v, _] : adj) ptr[v] = 0;
-        while (double pushed = dfs(s, t, 1e9)) // Пока не найдем поток, который превысит наш capacity
-            flow += pushed; // Добавляем в макс поток текущий поток
+        for (const auto& [v, _] : adj) ptr[v] = 0;
+        while (double pushed = dfs(s, t, std::numeric_limits<double>::max()))
+        {
+            flow += pushed;
+        }
     }
     return flow;
 }
 
-/// Загрузка графа из файла, который был создан в питончике, форматом:
-/// vertex neighbor1?weight1 neighbor2?weight2 ...
-
 void load_graph(const std::string& filename)
 {
     std::ifstream file(filename);
+    if (!file)
+    {
+        throw std::runtime_error("Не удалось открыть файл графа: " + filename);
+    }
+
     std::string line;
 
     while (getline(file, line))
@@ -129,25 +129,34 @@ void load_graph(const std::string& filename)
         while (ss >> neighbor_weight)
         {
             size_t pos = neighbor_weight.find('?');
-            if (pos != std::string::npos)
+            if (pos == std::string::npos)
             {
-                std::string neighbor = neighbor_weight.substr(0, pos);
-                double weight = 1.0 / std::stod(neighbor_weight.substr(pos + 1));
-                add_edge(vertex, neighbor, weight);
+                throw std::runtime_error("Некорректное ребро в файле графа: " + neighbor_weight);
             }
+
+            std::string neighbor = neighbor_weight.substr(0, pos);
+            const std::string distance_text = neighbor_weight.substr(pos + 1);
+            std::size_t parsed_length = 0;
+            double distance = std::stod(distance_text, &parsed_length);
+            if (parsed_length != distance_text.size() || !std::isfinite(distance) || distance <= 0)
+            {
+                throw std::runtime_error("Вес ребра должен быть положительным и конечным.");
+            }
+            add_edge(vertex, neighbor, 1.0 / distance);
         }
     }
 }
 
-void calculate_flow(const std::string& graph_path, // Путь до списка смежности
-                    const std::string& source, // Исток
-                    const std::string& sink, // Сток
-                    const std::string& label) // Шо б красиво выводилось
+void calculate_flow(const std::string& graph_path,
+                    const std::string& source,
+                    const std::string& sink,
+                    const std::string& label)
 {
+    reset_graph();
     load_graph(graph_path);
 
     double flow = dinic(source, sink);
 
     std::cout << "[" << label << "]" << std::endl;
-    std::cout << "Max flow: " << flow << "\n\n";
+    std::cout << "Максимальный поток: " << flow << "\n\n";
 }

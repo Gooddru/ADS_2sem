@@ -5,6 +5,8 @@
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <sstream>
+#include <cmath>
 
 #include "red_black_tree.cpp"
 
@@ -24,7 +26,7 @@ int main() {
 
     std::ifstream infile("data/films.csv");
     if (!infile.is_open()) {
-        std::cout << "Error opening films.csv file.\n";
+        std::cerr << "Не удалось открыть файл data/films.csv.\n";
         return 1;
     }
 
@@ -43,19 +45,30 @@ int main() {
             std::getline(iss, ratingStr, ';') &&
             std::getline(iss, genre)) {
 
+            genre.erase(std::remove(genre.begin(), genre.end(), '\r'), genre.end());
+            size_t parsedLength = 0;
             try {
-                // genre.erase(std::remove(genre.begin(), genre.end(), "\r"), genre.end());
-                genre.erase(std::remove(genre.begin(), genre.end(), '\r'), genre.end());
-                rating = std::stod(ratingStr);
-                genresTrees.at(genre).insert(film_name, rating);
+                rating = std::stod(ratingStr, &parsedLength);
             } catch (const std::invalid_argument &e) {
-                std::cout << "Invalid rating value: " << ratingStr << " in line: " << line << "\n";
+                std::cerr << "Некорректная оценка: " << ratingStr << " в строке: " << line << "\n";
                 continue;
             } catch (const std::out_of_range &e) {
-                std::cout << "Unknow genre: " << genre << "\n";
-            } 
+                std::cerr << "Оценка вне допустимого диапазона: " << ratingStr << "\n";
+                continue;
+            }
+            if (parsedLength != ratingStr.size() || !std::isfinite(rating) || rating < 0 || rating > 10) {
+                std::cerr << "Оценка должна быть числом от 0 до 10: " << ratingStr << "\n";
+                continue;
+            }
+
+            const auto genreTree = genresTrees.find(genre);
+            if (genreTree == genresTrees.end()) {
+                std::cerr << "Неизвестный жанр: " << genre << "\n";
+                continue;
+            }
+            genreTree->second.insert(film_name, rating);
         } else {
-            std::cout << "Invalid line format: " << line << "\n";
+            std::cerr << "Некорректный формат строки: " << line << "\n";
         }
     }
     infile.close();
@@ -64,39 +77,44 @@ int main() {
     {
         Node* node = genresTrees.at("Анимация").search("Аладдин (1992)");
     if (node)
-        std::cout << "Film '" << node->film_name << "' has an average rating of " << node->avg_rating << "\n";
+        std::cout << "Фильм «" << node->film_name << "» имеет среднюю оценку "
+                  << node->avg_rating << "\n";
     else
-        std::cout << "Film Аладдин (1992) not found.\n";
+        std::cout << "Фильм «Аладдин (1992)» не найден.\n";
     }
     {
         Node* node = genresTrees.at("Фантастика").search("Назад в будущее 2 (1989)");
     if (node)
-        std::cout << "Film '" << node->film_name << "' has an average rating of " << node->avg_rating << "\n";
+        std::cout << "Фильм «" << node->film_name << "» имеет среднюю оценку "
+                  << node->avg_rating << "\n";
     else
-        std::cout << "Film Аладдин (1992) not found.\n";
+        std::cout << "Фильм «Назад в будущее 2 (1989)» не найден.\n";
     }
     {
         Node* node = genresTrees.at("Анимация").search("Шрек (2001)");
     if (node)
-        std::cout << "Film '" << node->film_name << "' has an average rating of " << node->avg_rating << "\n";
+        std::cout << "Фильм «" << node->film_name << "» имеет среднюю оценку "
+                  << node->avg_rating << "\n";
     else
-        std::cout << "Film Аладдин (1992) not found.\n";
+        std::cout << "Фильм «Шрек (2001)» не найден.\n";
     }
     {
         Node* node = genresTrees.at("Мультфильмы").search("ВАЛЛ·И (2008)");
     if (node)
-        std::cout << "Film '" << node->film_name << "' has an average rating of " << node->avg_rating << "\n";
+        std::cout << "Фильм «" << node->film_name << "» имеет среднюю оценку "
+                  << node->avg_rating << "\n";
     else
-        std::cout << "Film Аладдин (1992) not found.\n";
+        std::cout << "Фильм «ВАЛЛ·И (2008)» не найден.\n";
     }
 
     double target_rating = 8.5f;
-    std::cout << "\nRecommendations for target rating = " << target_rating << ":\n";
-    for (int i = 0; i < genresTrees.size(); i++) {
+    std::cout << "\nРекомендации для целевой оценки " << target_rating << ":\n";
+    for (size_t i = 0; i < genresTrees.size(); i++) {
         std::string currentGenre = genresTags[i];
         Node* currentRec = genresTrees.at(currentGenre).recommend(target_rating);
         if (currentRec)
-            std::cout << currentGenre << ": " << currentRec->film_name << " (avg rating: " << currentRec->avg_rating << ")\n";
+            std::cout << currentGenre << ": " << currentRec->film_name
+                      << " (средняя оценка: " << currentRec->avg_rating << ")\n";
     }
     return 0;
 }

@@ -1,5 +1,5 @@
-#include "MurmurHash3.cpp"
-
+#include <cctype>
+#include <cstdint>
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -9,7 +9,6 @@
 #include <sstream>
 
 #define HASH_DIM 1490 // Размерность
-// я так устал методом научного тыка её подбирать
 
 using FEATURE = std::vector<double>;
 using LABEL = int;
@@ -25,6 +24,22 @@ struct Sample
     FEATURE features;
     LABEL label;
 };
+
+std::uint32_t hash_token(const std::string& token)
+{
+    if (token.empty())
+    {
+        return 0;
+    }
+
+    std::uint32_t hash = 2166136261u;
+    for (unsigned char symbol : token)
+    {
+        hash ^= symbol;
+        hash *= 16777619u;
+    }
+    return hash;
+}
 
 
 /**
@@ -47,24 +62,18 @@ std::vector<double> text_to_features(const std::string& text)
     {
         for (auto& symbol : word)
         {
-            symbol = std::tolower(symbol);
+            symbol = static_cast<char>(std::tolower(static_cast<unsigned char>(symbol)));
         }
-        uint32_t hash; // ну надо ж где-то хэш хранить
-        MurmurHash3(word.c_str(), word.length(), 0, &hash); // ну хэшируем это че бубнить то
+        const std::uint32_t hash = hash_token(word);
         size_t index = hash % HASH_DIM;
         feats[index] += 1;
-        // feats[index] += 1, где index = хеш % HASH_DIM
     }
 
     // L2-нормализация
-    // че мне расписывать как нормализация работает?
-    // Нормализация L2 (евклидова норма) : масштабирует вектор таким образом, чтобы сумма квадратов его компонентов была равна 1.
-
-
     double norm = 0.0;
     for (double value : feats)
     {
-        norm += pow(value, 2);
+        norm += value * value;
     }
     norm = std::sqrt(norm);
     if (norm > 0)
@@ -84,8 +93,8 @@ std::vector<double> text_to_features(const std::string& text)
 class LogisticRegression
 {
 public:
-    size_t dim = HASH_DIM; // Размерность признаков ура ура люблю линал
-    double lr = 0.01; // Скорость обучения
+    size_t dim = HASH_DIM; // Размерность пространства признаков.
+    double lr = 0.01; // Скорость обучения.
     double reg_lambda = 0.01; // Коэффициент регуляризации для предотвращения переобучения
     double class_weight_0 = 1.0; // вес для класса 0 (ham)
     double class_weight_1 = 1.0; // вес для класса 1 (spam)
@@ -93,8 +102,7 @@ public:
         : weights(dim, 0.0),
           learning_rate(lr),
           lambda(reg_lambda),
-          epochs(500) // ПРОСТО ЛУЧШИЙ ГИПЕРПАРАМЕТР ДЛЯ МЕТОДА НАУЧНОГО ТЫКА
-    // ух ты ух ты конструктор с инициализацией =))))))))))
+          epochs(500)
     {
     }
 
@@ -124,7 +132,7 @@ public:
         int improvement_count = 0; // Счетчик эпох без улучшений
         int stop = 200; // Пусть 200 эпох еще чет обучают (как же я устал это подбирать)
 
-        for (size_t epoch = 0; epoch < epochs; epoch++)
+        for (int epoch = 0; epoch < epochs; ++epoch)
         {
             for (const Sample& X : trainData)
             {
@@ -144,8 +152,14 @@ public:
 
             // Оценка точности на валидационной выборке
             std::vector<double> metrics = evaluate(validData);
-            double accuracy = (metrics[0] + metrics[1]) / (metrics[0] + metrics[1] + metrics[2] + metrics[3]);
-            double recall = metrics[0] / (metrics[0] + metrics[3]);
+            const double total = metrics[0] + metrics[1] + metrics[2] + metrics[3];
+            const double positive_count = metrics[0] + metrics[3];
+            if (total == 0 || positive_count == 0)
+            {
+                continue;
+            }
+            double accuracy = (metrics[0] + metrics[1]) / total;
+            double recall = metrics[0] / positive_count;
 
             /*std::cout << "Epoch " << epoch + 1
                 << " | Accuracy: " << accuracy
@@ -176,7 +190,7 @@ public:
      */
     std::vector<double> evaluate(const std::vector<Sample>& data) const
     {
-        std::vector<double> metrics; // метрики так метрики
+        std::vector<double> metrics;
         double TP = 0, // True Positive: спам верно распознан как спам
                TN = 0, // True Negative: не спам верно распознан как не спам
                FP = 0, // False Positive: не спам ошибочно распознан как спам
@@ -263,21 +277,41 @@ bool read_csv(const std::string& filename, std::vector<Sample>& data)
     std::ifstream file(filename);
     if (!file.is_open())
     {
+        std::cerr << "Не удалось открыть файл: " << filename << ".\n";
         return false;
     }
 
     std::string line;
+    size_t line_number = 0;
     while (std::getline(file, line))
     {
+        ++line_number;
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
         size_t delim = line.find(',');
-        if (delim == std::string::npos) continue;
+        if (delim == std::string::npos)
+        {
+            std::cerr << "Некорректная строка " << line_number << " в файле " << filename << ".\n";
+            return false;
+        }
 
         std::string label_str = line.substr(0, delim);
         std::string text = line.substr(delim + 1);
+        if (line_number == 1 && label_str == "label" && text == "text")
+        {
+            continue;
+        }
+        if (label_str != "spam" && label_str != "ham")
+        {
+            std::cerr << "Неизвестная метка в строке " << line_number << " файла " << filename << ".\n";
+            return false;
+        }
 
         data.push_back({
             text_to_features(text),
-            (label_str == "spam") ? 1 : 0
+            label_str == "spam" ? 1 : 0
         });
     }
 

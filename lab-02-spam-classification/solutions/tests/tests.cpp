@@ -1,26 +1,18 @@
 #include "../src/feature_hashing.cpp"
 
 #include <cassert>
+#include <cstdio>
+#include <fstream>
 
 void testingHash()
 {
-    uint32_t hash1 = 100, hash2 = 100, hash3 = 100, hash4 = 10; // Изначальные значения хэша
+    const std::uint32_t hash1 = hash_token("cutecute");
+    const std::uint32_t hash2 = hash_token("cutecute");
+    const std::uint32_t hash3 = hash_token("nocute");
 
-    MurmurHash3("cutecute", 8, 0, &hash1); // Должно получиться магическое число хэша
-    MurmurHash3("cutecute", 8, 0, &hash3); // Должно получиться такое же
-
-    assert(hash1 == hash3);
-
-    MurmurHash3("cutecute", 8, 0, &hash1); // Уже было
-    MurmurHash3("nocute", 6, 0, &hash2); // Должен получиться другой хэш
-
-    assert(hash1 != hash2);
-
-    MurmurHash3("", 0, 0, &hash4); // Пустое => хэшироваться нечему, тады 0
-    // а вот с пробелом тоже будет 0
-    /*MurmurHash3("", 0, 0, &hash4);*/
-
-    assert(hash4 == 0);
+    assert(hash1 == hash2);
+    assert(hash1 != hash3);
+    assert(hash_token("") == 0);
 
     std::cout << "testingHash passed!" << std::endl;
 }
@@ -65,7 +57,29 @@ void test_normalization_features()
     assert(std::abs(norm - 1.0) < 1e-5); // Ура это не питон, тут нормально работают дробные значения
     // Мантиссу люблю
 
+    const std::vector<double> empty_feats = text_to_features("");
+    for (double value : empty_feats)
+    {
+        assert(value == 0.0);
+    }
+
     std::cout << "test_normalization_features passed!" << std::endl;
+}
+
+void test_csv_header()
+{
+    const char* filename = "spam_test_data.csv";
+    {
+        std::ofstream file(filename);
+        file << "label,text\nspam,unwanted message\nham,ordinary message\n";
+    }
+
+    std::vector<Sample> samples;
+    assert(read_csv(filename, samples));
+    assert(samples.size() == 2);
+    assert(samples[0].label == 1);
+    assert(samples[1].label == 0);
+    std::remove(filename);
 }
 
 int main()
@@ -75,6 +89,8 @@ int main()
     testing_Predict_of_model();
     std::cout << "========================================\n";
     test_normalization_features();
+    std::cout << "========================================\n";
+    test_csv_header();
     std::cout << "========================================\n";
 
     std::cout << "All tests passed!" << std::endl;
