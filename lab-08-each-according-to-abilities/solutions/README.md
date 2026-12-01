@@ -1,5 +1,5 @@
-# Решение лабораторной 8
+# Решение лабораторной работы 8
 
-Эксперименты с ансамблем моделей.
+Эксперименты с параллельно обучаемым ансамблем моделей.
 
-- [Notebook](./notebooks/abilities_ensemble.ipynb)
+- [Jupyter Notebook](./notebooks/abilities_ensemble.ipynb)

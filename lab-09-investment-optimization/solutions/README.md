@@ -1,5 +1,5 @@
-# Решение лабораторной 9
+# Решение лабораторной работы 9
 
-Оптимизация инвестиционного портфеля с учетом риска.
+Оптимизация инвестиционного портфеля с учётом риска.
 
-- [Notebook](./notebooks/investment_optimization.ipynb)
+- [Jupyter Notebook](./notebooks/investment_optimization.ipynb)
